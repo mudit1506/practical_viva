@@ -1,0 +1,33 @@
+const Account = require('../models/Account');
+const Transaction = require('../models/Transaction');
+const { checkBalance } = require('../services/transactionService');
+
+exports.transfer = async (req, res) => {
+  try {
+    const { fromAccount, toAccount, amount } = req.body;
+
+    const sender = await checkBalance(req.user.id, fromAccount, amount);
+    const receiver = await Account.findById(toAccount);
+
+    if (!receiver) {
+      return res.status(404).json({ msg: "Receiver not found" });
+    }
+
+    sender.balance -= amount;
+    receiver.balance += amount;
+
+    await sender.save();
+    await receiver.save();
+
+    const txn = await Transaction.create({
+      fromAccount,
+      toAccount,
+      amount
+    });
+
+    res.json({ msg: "Transfer done", txn });
+
+  } catch (err) {
+    res.status(400).json({ msg: err.message });
+  }
+};
